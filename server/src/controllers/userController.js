@@ -1,50 +1,28 @@
-import User from '../models/userModel.js';
+import { getUserById, updateUserById, deleteUserById } from '../services/userService.js';
 
-// 1. Get User by ID
-export const getUser = async (req, res) => {
+export const getUser = async (req, res, next) => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-
+    const user = await getUserById(req.params.id);
     res.status(200).json({ success: true, user });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
-// 2. Update User
-export const updateUser = async (req, res) => {
+export const updateUser = async (req, res, next) => {
   try {
-    const { name, avatar } = req.body;
-
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { ...(name && { name }), ...(avatar !== undefined && { avatar }) },
-      { new: true, runValidators: true }
-    ).select('-password');
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-
+    const user = await updateUserById(req.params.id, req.body);
     res.status(200).json({ success: true, user });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
-// 3. Delete User
-export const deleteUser = async (req, res) => {
+export const deleteUser = async (req, res, next) => {
   try {
-    const user = await User.findByIdAndDelete(req.params.id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-
+    await deleteUserById(req.params.id);
     res.status(200).json({ success: true, message: 'User deleted successfully' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };

@@ -24,6 +24,10 @@ const gameSchema = new mongoose.Schema(
       enum: ['white', 'black', 'draw', null],
       default: null,
     },
+    timeControl: {
+      initialMs: { type: Number, default: 600000 },
+      incrementMs: { type: Number, default: 0 },
+    },
   },
   { timestamps: true }
 );

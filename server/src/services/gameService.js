@@ -2,9 +2,42 @@ import Game from '../models/gameModel.js';
 import { validateAndMakeMove } from './chessService.js';
 
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const activeGames = new Map();
+const DEFAULT_TIME_CONTROL = { initialMs: 600000, incrementMs: 0 };
 
-export const createGame = (gameId, player) => {
+const activeGames = new Map();
+const gameTimers = new Map();
+
+const clearGameTimer = (gameId) => {
+  const timer = gameTimers.get(gameId);
+  if (timer) {
+    clearTimeout(timer);
+    gameTimers.delete(gameId);
+  }
+};
+
+const scheduleTimeout = (gameId, onTimeout) => {
+  clearGameTimer(gameId);
+  const game = activeGames.get(gameId);
+  if (!game || game.status !== 'in_progress' || !onTimeout) return;
+
+  const remaining = Math.max(0, game.clocks[game.turn]);
+  const timer = setTimeout(async () => {
+    const current = activeGames.get(gameId);
+    if (!current || current.status !== 'in_progress') return;
+
+    current.clocks[current.turn] = 0;
+    const winner = current.turn === 'w' ? 'black' : 'white';
+    await endGame(gameId, 'timeout', winner);
+    onTimeout(gameId, { status: 'timeout', winner, clocks: current.clocks });
+  }, remaining);
+
+  gameTimers.set(gameId, timer);
+};
+
+export const createGame = (gameId, player, timeControl = DEFAULT_TIME_CONTROL) => {
+  const initialMs = Number(timeControl?.initialMs) || DEFAULT_TIME_CONTROL.initialMs;
+  const incrementMs = Number(timeControl?.incrementMs) || 0;
+
   const game = {
     gameId,
     whitePlayer: player,
@@ -14,23 +47,28 @@ export const createGame = (gameId, player) => {
     status: 'waiting',
     winner: null,
     moveHistory: '',
+    timeControl: { initialMs, incrementMs },
+    clocks: { w: initialMs, b: initialMs },
+    lastMoveAt: null,
   };
   activeGames.set(gameId, game);
   return game;
 };
 
-export const joinGame = (gameId, player) => {
+export const joinGame = (gameId, player, onTimeout) => {
   const game = activeGames.get(gameId);
   if (!game || game.blackPlayer) return null;
 
   game.blackPlayer = player;
   game.status = 'in_progress';
+  game.lastMoveAt = Date.now();
+  scheduleTimeout(gameId, onTimeout);
   return game;
 };
 
 export const getGame = (gameId) => activeGames.get(gameId) || null;
 
-export const makeMove = async (gameId, playerId, move) => {
+export const makeMove = async (gameId, playerId, move, onTimeout) => {
   const game = activeGames.get(gameId);
   if (!game || game.status !== 'in_progress') {
     return { valid: false, message: 'Game not active' };
@@ -41,23 +79,46 @@ export const makeMove = async (gameId, playerId, move) => {
     return { valid: false, message: 'Not your turn' };
   }
 
+  const now = Date.now();
+  const mover = game.turn;
+  if (game.lastMoveAt) {
+    game.clocks[mover] = Math.max(0, game.clocks[mover] - (now - game.lastMoveAt));
+  }
+
+  if (game.clocks[mover] <= 0) {
+    clearGameTimer(gameId);
+    const winner = mover === 'w' ? 'black' : 'white';
+    await endGame(gameId, 'timeout', winner);
+    return {
+      valid: false,
+      timeout: true,
+      gameOver: { status: 'timeout', winner, clocks: game.clocks },
+    };
+  }
+
   const result = validateAndMakeMove(game.fen, move);
   if (!result.valid) return result;
 
+  game.clocks[mover] += game.timeControl.incrementMs;
+  game.lastMoveAt = now;
   game.fen = result.newFen;
   game.turn = result.turn;
   game.moveHistory = result.moveHistory;
 
   if (result.isGameOver) {
+    clearGameTimer(gameId);
     const status = result.isCheckmate ? 'checkmate' : 'draw';
     const winner = result.isCheckmate ? (result.turn === 'b' ? 'white' : 'black') : 'draw';
     await endGame(gameId, status, winner);
+  } else {
+    scheduleTimeout(gameId, onTimeout);
   }
 
-  return { ...result, game };
+  return { ...result, game, clocks: game.clocks, serverNow: now };
 };
 
 export const endGame = async (gameId, status, winner) => {
+  clearGameTimer(gameId);
   const game = activeGames.get(gameId);
   if (!game) return null;
 
@@ -70,8 +131,24 @@ export const endGame = async (gameId, status, winner) => {
     moveHistory: game.moveHistory,
     status: game.status,
     winner: game.winner,
+    timeControl: game.timeControl,
   });
 
   activeGames.delete(gameId);
   return saved;
+};
+
+export const getUserGamesByUserId = async (userId) =>
+  Game.find({ $or: [{ 'whitePlayer.id': userId }, { 'blackPlayer.id': userId }] })
+    .sort({ createdAt: -1 })
+    .limit(20);
+
+export const getGameHistoryById = async (id) => {
+  const game = await Game.findById(id);
+  if (!game) {
+    const err = new Error('Game not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  return game;
 };

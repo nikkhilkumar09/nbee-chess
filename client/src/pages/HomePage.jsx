@@ -1,23 +1,44 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import useAuthStore from '../store/useAuthStore';
 import { getUserGames } from '../services/gameService';
+
+const TIME_CONTROLS = [
+  { id: 'bullet', label: 'Bullet 1+0', initialMs: 60000, incrementMs: 0 },
+  { id: 'blitz', label: 'Blitz 3+2', initialMs: 180000, incrementMs: 2000 },
+  { id: 'rapid', label: 'Rapid 10+0', initialMs: 600000, incrementMs: 0 },
+  { id: 'classical', label: 'Classical 30+0', initialMs: 1800000, incrementMs: 0 },
+];
+
+const DIFFICULTIES = ['noob', 'easy', 'medium', 'hard'];
 
 export default function HomePage() {
   const [roomId, setRoomId] = useState('');
+  const [timeControl, setTimeControl] = useState(TIME_CONTROLS[2]);
+  const [difficulty, setDifficulty] = useState('medium');
   const [games, setGames] = useState([]);
-  const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
   useEffect(() => {
     getUserGames()
       .then((data) => setGames(data.games || []))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const handleCreateGame = () => {
     const id = Math.random().toString(36).slice(2, 8);
-    navigate(`/game/${id}`);
+    navigate(`/game/${id}`, {
+      state: { timeControl: { initialMs: timeControl.initialMs, incrementMs: timeControl.incrementMs } },
+    });
+  };
+
+  const handlePlayComputer = () => {
+    navigate('/game/ai', {
+      state: {
+        mode: 'ai',
+        difficulty,
+        timeControl: { initialMs: timeControl.initialMs, incrementMs: timeControl.incrementMs },
+      },
+    });
   };
 
   const handleJoinGame = (e) => {
@@ -25,24 +46,25 @@ export default function HomePage() {
     if (roomId.trim()) navigate(`/game/${roomId.trim()}`);
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 text-white p-4">
+    <div className="flex-1 flex items-center justify-center bg-gray-950 text-white p-4">
       <div className="w-full max-w-sm bg-gray-900 p-6 rounded-xl border border-gray-800 space-y-5">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">NBee Chess</h1>
-          <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-white cursor-pointer">
-            Logout
-          </button>
-        </div>
 
-        <p className="text-sm text-gray-400">
-          Playing as <span className="text-white font-medium">{user?.name || 'Player'}</span>
-        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {TIME_CONTROLS.map((tc) => (
+            <button
+              key={tc.id}
+              type="button"
+              onClick={() => setTimeControl(tc)}
+              className={`py-2 px-2 rounded text-xs font-medium border cursor-pointer ${timeControl.id === tc.id
+                  ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+                  : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-750'
+                }`}
+            >
+              {tc.label}
+            </button>
+          ))}
+        </div>
 
         <button
           onClick={handleCreateGame}
@@ -50,6 +72,31 @@ export default function HomePage() {
         >
           Create New Game
         </button>
+
+        <div className="pt-2 border-t border-gray-800 space-y-2">
+          <div className="grid grid-cols-4 gap-1.5">
+            {DIFFICULTIES.map((level) => (
+              <button
+                key={level}
+                type="button"
+                onClick={() => setDifficulty(level)}
+                className={`py-1.5 rounded text-xs font-medium capitalize border cursor-pointer ${
+                  difficulty === level
+                    ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300'
+                    : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-750'
+                }`}
+              >
+                {level}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={handlePlayComputer}
+            className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded font-semibold cursor-pointer"
+          >
+            Play vs Computer
+          </button>
+        </div>
 
         <form onSubmit={handleJoinGame} className="flex gap-2">
           <input

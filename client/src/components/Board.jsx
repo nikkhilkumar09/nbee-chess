@@ -33,7 +33,7 @@ export default function Board({ fen, playerColor, onMove }) {
   const rows = playerColor === 'b' ? [...board].reverse() : board;
 
   return (
-    <div className="grid grid-cols-8 w-80 h-80 sm:w-96 sm:h-96 border-2 border-gray-700 select-none">
+    <div className="grid grid-cols-8 grid-rows-8 w-80 h-80 sm:w-96 sm:h-96 border-2 border-gray-700 select-none">
       {rows.map((row, rIdx) => {
         const cols = playerColor === 'b' ? [...row].reverse() : row;
         const rank = playerColor === 'b' ? rIdx + 1 : 8 - rIdx;
@@ -49,7 +49,7 @@ export default function Board({ fen, playerColor, onMove }) {
             <div
               key={square}
               onClick={() => handleSquareClick(square)}
-              className={`flex items-center justify-center text-3xl sm:text-4xl cursor-pointer relative ${
+              className={`aspect-square flex items-center justify-center text-3xl sm:text-4xl leading-none cursor-pointer relative ${
                 isSelected ? 'bg-emerald-500/70' : isDark ? 'bg-emerald-800' : 'bg-emerald-100'
               }`}
             >
