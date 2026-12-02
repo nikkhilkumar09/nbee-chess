@@ -155,40 +155,53 @@ export default function GamePage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-gray-950 text-white p-4 gap-3">
-      <div className="flex items-center justify-end w-80 sm:w-96">
-        <span className="text-xs text-gray-400">{isAiMode ? `vs AI (${difficulty})` : `Room: ${gameId}`}</span>
-      </div>
-
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-
-      {gameOver && (
-        <div className="w-80 sm:w-96 p-3 rounded bg-emerald-900/60 border border-emerald-500 text-center text-sm">
-          Game Over — {gameOver.status} (Winner: {gameOver.winner})
+    <div className="flex-1 flex items-center justify-center bg-gray-950 text-white p-3 sm:p-5">
+      <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 w-full max-w-4xl">
+        <div className="w-[min(92vw,calc(100vh-12.5rem))] max-w-[560px] flex flex-col gap-2">
+          <Clock name={topPlayer.name} ms={topPlayer.ms} isActive={topPlayer.isActive} />
+          <Board fen={fen} playerColor={playerColor} onMove={handleMove} />
+          <Clock name={bottomPlayer.name} ms={bottomPlayer.ms} isActive={bottomPlayer.isActive} />
         </div>
-      )}
 
-      <Clock name={topPlayer.name} ms={topPlayer.ms} isActive={topPlayer.isActive} />
+        <div className="w-[min(92vw,calc(100vh-12.5rem))] max-w-[560px] lg:w-72 bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-gray-800 pb-2.5">
+              <span className="text-sm font-semibold text-gray-200">
+                {isAiMode ? `vs AI (${difficulty})` : `Room: ${gameId}`}
+              </span>
+              {!gameOver && game?.status === 'in_progress' && (
+                <span className="text-xs px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">
+                  {turn === 'w' ? 'White to move' : 'Black to move'}
+                </span>
+              )}
+            </div>
 
-      <Board fen={fen} playerColor={playerColor} onMove={handleMove} />
+            {error && <p className="text-red-400 text-sm">{error}</p>}
 
-      <Clock name={bottomPlayer.name} ms={bottomPlayer.ms} isActive={bottomPlayer.isActive} />
+            {gameOver && (
+              <div className="p-3 rounded-lg bg-emerald-900/50 border border-emerald-500/70 text-center text-sm font-medium">
+                Game Over — {gameOver.status} (Winner: {gameOver.winner})
+              </div>
+            )}
+          </div>
 
-      <div className="flex gap-3 w-80 sm:w-96">
-        {!gameOver && (
-          <button
-            onClick={handleResign}
-            className="flex-1 py-2 bg-red-600 hover:bg-red-500 rounded font-medium cursor-pointer"
-          >
-            Resign
-          </button>
-        )}
-        <button
-          onClick={() => navigate('/')}
-          className="flex-1 py-2 bg-gray-800 hover:bg-gray-700 rounded font-medium cursor-pointer"
-        >
-          Back to Lobby
-        </button>
+          <div className="flex lg:flex-col gap-2.5">
+            {!gameOver && (
+              <button
+                onClick={handleResign}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg font-medium cursor-pointer"
+              >
+                Resign
+              </button>
+            )}
+            <button
+              onClick={() => navigate('/')}
+              className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 rounded-lg font-medium cursor-pointer"
+            >
+              Back to Lobby
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

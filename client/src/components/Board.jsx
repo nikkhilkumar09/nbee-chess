@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import { Chess } from 'chess.js';
-
-const PIECES = {
-  wp: '♙', wn: '♘', wb: '♗', wr: '♖', wq: '♕', wk: '♔',
-  bp: '♟', bn: '♞', bb: '♝', br: '♜', bq: '♛', bk: '♚',
-};
+import ChessPiece from './ChessPiece';
 
 export default function Board({ fen, playerColor, onMove }) {
   const [selected, setSelected] = useState(null);
@@ -33,7 +29,7 @@ export default function Board({ fen, playerColor, onMove }) {
   const rows = playerColor === 'b' ? [...board].reverse() : board;
 
   return (
-    <div className="grid grid-cols-8 grid-rows-8 w-80 h-80 sm:w-96 sm:h-96 border-2 border-gray-700 select-none">
+    <div className="grid grid-cols-8 grid-rows-8 w-full aspect-square border-2 border-gray-700 rounded-sm overflow-hidden select-none shadow-2xl">
       {rows.map((row, rIdx) => {
         const cols = playerColor === 'b' ? [...row].reverse() : row;
         const rank = playerColor === 'b' ? rIdx + 1 : 8 - rIdx;
@@ -44,22 +40,29 @@ export default function Board({ fen, playerColor, onMove }) {
           const isDark = (rIdx + cIdx) % 2 === 1;
           const isSelected = selected === square;
           const isHint = legalMoves.includes(square);
+          const coordColor = isDark ? 'text-[#eeeed2]/80' : 'text-[#4e8c5d]/90';
 
           return (
             <div
               key={square}
               onClick={() => handleSquareClick(square)}
-              className={`aspect-square flex items-center justify-center text-3xl sm:text-4xl leading-none cursor-pointer relative ${
-                isSelected ? 'bg-emerald-500/70' : isDark ? 'bg-emerald-800' : 'bg-emerald-100'
+              className={`aspect-square flex items-center justify-center cursor-pointer relative ${
+                isSelected ? 'bg-amber-300/80' : isDark ? 'bg-[#4e8c5d]' : 'bg-[#eeeed2]'
               }`}
             >
-              {cell && (
-                <span className={cell.color === 'w' ? 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]' : 'text-gray-950'}>
-                  {PIECES[`${cell.color}${cell.type}`]}
+              {cIdx === 0 && (
+                <span className={`absolute top-0.5 left-1 text-[10px] font-bold leading-none ${coordColor}`}>
+                  {rank}
                 </span>
               )}
+              {rIdx === 7 && (
+                <span className={`absolute bottom-0.5 right-1 text-[10px] font-bold leading-none ${coordColor}`}>
+                  {file}
+                </span>
+              )}
+              {cell && <ChessPiece color={cell.color} type={cell.type} />}
               {isHint && (
-                <span className="absolute w-3 h-3 rounded-full bg-black/30" />
+                <span className="absolute w-3.5 h-3.5 rounded-full bg-black/25" />
               )}
             </div>
           );

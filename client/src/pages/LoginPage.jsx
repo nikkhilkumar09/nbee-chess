@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signin, signup, googleSignin, guestLogin } from '../services/authService';
 import useAuthStore from '../store/useAuthStore';
-
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+import { GOOGLE_CLIENT_ID } from '../config/env';
 
 export default function LoginPage() {
   const [isSignup, setIsSignup] = useState(false);

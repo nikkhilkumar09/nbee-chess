@@ -13,7 +13,7 @@ export default function Clock({ name, ms, isActive }) {
   const isLow = ms < 20000;
 
   return (
-    <div className="flex items-center justify-between w-80 sm:w-96 px-3 py-2 rounded-lg bg-gray-900 border border-gray-800">
+    <div className="flex items-center justify-between w-full px-3.5 py-2 rounded-lg bg-gray-900 border border-gray-800">
       <span className="text-sm font-medium text-gray-200 truncate">{name || 'Waiting...'}</span>
       <span
         className={`font-mono text-base font-bold px-2.5 py-0.5 rounded ${
