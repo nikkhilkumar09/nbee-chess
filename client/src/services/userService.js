@@ -1,0 +1,13 @@
+import api from './api';
+
+export const getUser = (id) =>
+  api.get(`/users/${id}`).then((res) => res.data);
+
+export const updateUser = (id, updates) =>
+  api.put(`/users/${id}`, updates).then((res) => res.data);
+
+export const deleteUser = (id) =>
+  api.delete(`/users/${id}`).then((res) => res.data);
+
+export const searchUsers = (q) =>
+  api.get('/users/search', { params: { q } }).then((res) => res.data);

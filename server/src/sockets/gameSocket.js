@@ -47,4 +47,27 @@ export const registerGameHandlers = (io, socket) => {
     await endGame(gameId, 'resigned', winner);
     io.to(gameId).emit('game_over', { status: 'resigned', winner });
   });
+
+  socket.on('register_user', (userId) => {
+    if (userId) socket.join(`user:${userId}`);
+  });
+
+  socket.on('send_game_invite', ({ fromUser, toUserId, timeControl }) => {
+    if (!fromUser?.id || !toUserId) return;
+    const gameId = Math.random().toString(36).slice(2, 8);
+    io.to(`user:${toUserId}`).emit('game_invite_received', {
+      gameId,
+      fromUser,
+      timeControl,
+    });
+  });
+
+  socket.on('respond_game_invite', ({ gameId, fromUserId, toUser, accepted, timeControl }) => {
+    if (accepted) {
+      io.to(`user:${fromUserId}`).emit('game_invite_accepted', { gameId, timeControl });
+      io.to(`user:${toUser.id}`).emit('game_invite_accepted', { gameId, timeControl });
+    } else {
+      io.to(`user:${fromUserId}`).emit('game_invite_declined', { byName: toUser.name });
+    }
+  });
 };

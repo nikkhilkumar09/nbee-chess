@@ -17,7 +17,7 @@ export default function GamePage() {
   const navigate = useNavigate();
 
   const isAiMode = gameId === 'ai' || state?.mode === 'ai';
-  const difficulty = state?.difficulty || 'medium';
+  const difficulty = state?.difficulty || 'easy';
   const timeControl = state?.timeControl || { initialMs: 600000, incrementMs: 0 };
 
   const {
@@ -54,7 +54,7 @@ export default function GamePage() {
 
     const handleMoveError = (err) => setError(err.message);
 
-    socket.connect();
+    if (!socket.connected) socket.connect();
     socket.emit('join_game', {
       gameId,
       player: { id: user.id, name: user.name },
@@ -71,7 +71,6 @@ export default function GamePage() {
       socket.off('move_made', applyMove);
       socket.off('move_error', handleMoveError);
       socket.off('game_over', setGameOver);
-      socket.disconnect();
       resetGame();
     };
   }, [

@@ -3,6 +3,7 @@ import cors from 'cors';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import gameRoutes from './routes/gameRoutes.js';
+import friendRoutes from './routes/friendRoutes.js';
 import errorMiddleware from './middlewares/errorMiddleware.js';
 
 const app = express();
@@ -14,6 +15,7 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/games', gameRoutes);
+app.use('/api/friends', friendRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

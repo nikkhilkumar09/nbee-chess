@@ -64,14 +64,10 @@ export const makeLocalMove = (fen, move) => {
   }
 };
 
-export const pickAiMove = (fen, difficulty = 'medium') => {
+export const pickAiMove = (fen, difficulty = 'easy') => {
   const chess = new Chess(fen);
   const moves = chess.moves({ verbose: true });
   if (!moves.length) return null;
-
-  if (difficulty === 'noob') {
-    return moves[Math.floor(Math.random() * moves.length)];
-  }
 
   if (difficulty === 'easy') {
     const captures = moves.filter((m) => m.captured || m.san.includes('+'));
@@ -79,7 +75,7 @@ export const pickAiMove = (fen, difficulty = 'medium') => {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  const depth = difficulty === 'hard' ? 3 : 2;
+  const depth = 3;
   const maximizing = chess.turn() === 'w';
   let bestMove = moves[0];
   let bestScore = maximizing ? -Infinity : Infinity;

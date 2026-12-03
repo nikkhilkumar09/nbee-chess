@@ -1,4 +1,9 @@
-import { getUserById, updateUserById, deleteUserById } from '../services/userService.js';
+import {
+  getUserById,
+  updateUserById,
+  deleteUserById,
+  searchUsersByQuery,
+} from '../services/userService.js';
 
 export const getUser = async (req, res, next) => {
   try {
@@ -22,6 +27,15 @@ export const deleteUser = async (req, res, next) => {
   try {
     await deleteUserById(req.params.id);
     res.status(200).json({ success: true, message: 'User deleted successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const searchUsers = async (req, res, next) => {
+  try {
+    const users = await searchUsersByQuery(req.query.q, req.user.id);
+    res.status(200).json({ success: true, users });
   } catch (error) {
     next(error);
   }

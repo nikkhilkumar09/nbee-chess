@@ -106,6 +106,15 @@ server/
 - Daily puzzles, tactical challenges, puzzle streaks and blindfold chess.
 - Reconnection and recovery after network interruptions.
 
+### Admin Panel (Post-MVP)
+- **Dashboard (Landing Page)**:
+  - Summary stat cards: Total Users and Total Games Played.
+  - Graphical charts visualizing user growth and games played over time.
+  - Date range filter (by month/year range) updating both stat cards and charts.
+- **User Management Page**:
+  - Full list of all DB users (including admins).
+  - Edit user details: name, email, password (reset), and account status (`active` / `inactive`).
+
 ---
 
 ## 4. Creative & Entertainment Features
@@ -158,6 +167,7 @@ Build progressively, following a professional development workflow:
 16. React Native mobile application.
 17. Testing, security and optimization.
 18. Deployment, monitoring and scalability.
+19. Admin panel (dashboard analytics & user management).
 
 ---
 
