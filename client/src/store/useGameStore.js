@@ -8,9 +8,12 @@ const useGameStore = create((set) => ({
   fen: DEFAULT_FEN,
   turn: 'w',
   clocks: DEFAULT_CLOCKS,
+  timeControl: { initialMs: 600000, incrementMs: 0 },
   lastSyncAt: null,
   gameOver: null,
   error: '',
+
+  setTimeControl: (timeControl) => set({ timeControl }),
 
   setGameState: (data) =>
     set({

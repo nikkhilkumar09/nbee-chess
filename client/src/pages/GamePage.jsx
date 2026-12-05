@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { socket } from '../services/socket';
 import useAuthStore from '../store/useAuthStore';
@@ -20,6 +20,11 @@ export default function GamePage() {
   const difficulty = state?.difficulty || 'easy';
   const timeControl = state?.timeControl || { initialMs: 600000, incrementMs: 0 };
 
+  const [drawOfferedByMe, setDrawOfferedByMe] = useState(false);
+  const [incomingDraw, setIncomingDraw] = useState(false);
+  const [rematchSent, setRematchSent] = useState(false);
+  const [incomingRematch, setIncomingRematch] = useState(false);
+
   const {
     game,
     fen,
@@ -36,23 +41,38 @@ export default function GamePage() {
   } = useGameStore();
   const { w: whiteMs, b: blackMs, activeTurn } = useClock();
 
+  const startAiGame = () => {
+    resetGame();
+    setGameState({
+      gameId: 'ai',
+      status: 'in_progress',
+      fen: DEFAULT_FEN,
+      turn: 'w',
+      whitePlayer: { id: user.id, name: user.name },
+      blackPlayer: { id: 'ai', name: `Computer (${difficulty})` },
+      clocks: { w: timeControl.initialMs, b: timeControl.initialMs },
+    });
+  };
+
   useEffect(() => {
+    setDrawOfferedByMe(false);
+    setIncomingDraw(false);
+    setRematchSent(false);
+    setIncomingRematch(false);
     resetGame();
 
     if (isAiMode) {
-      setGameState({
-        gameId: 'ai',
-        status: 'in_progress',
-        fen: DEFAULT_FEN,
-        turn: 'w',
-        whitePlayer: { id: user.id, name: user.name },
-        blackPlayer: { id: 'ai', name: `Computer (${difficulty})` },
-        clocks: { w: timeControl.initialMs, b: timeControl.initialMs },
-      });
+      startAiGame();
       return () => resetGame();
     }
 
     const handleMoveError = (err) => setError(err.message);
+    const onDrawOffered = () => setIncomingDraw(true);
+    const onDrawDeclined = () => setDrawOfferedByMe(false);
+    const onRematchRequested = () => setIncomingRematch(true);
+    const onRematchAccepted = ({ gameId: nextId, timeControl: nextTc }) => {
+      navigate(`/game/${nextId}`, { state: { timeControl: nextTc } });
+    };
 
     if (!socket.connected) socket.connect();
     socket.emit('join_game', {
@@ -65,12 +85,20 @@ export default function GamePage() {
     socket.on('move_made', applyMove);
     socket.on('move_error', handleMoveError);
     socket.on('game_over', setGameOver);
+    socket.on('draw_offered', onDrawOffered);
+    socket.on('draw_declined', onDrawDeclined);
+    socket.on('rematch_requested', onRematchRequested);
+    socket.on('rematch_accepted', onRematchAccepted);
 
     return () => {
       socket.off('game_state', setGameState);
       socket.off('move_made', applyMove);
       socket.off('move_error', handleMoveError);
       socket.off('game_over', setGameOver);
+      socket.off('draw_offered', onDrawOffered);
+      socket.off('draw_declined', onDrawDeclined);
+      socket.off('rematch_requested', onRematchRequested);
+      socket.off('rematch_accepted', onRematchAccepted);
       resetGame();
     };
   }, [
@@ -81,6 +109,7 @@ export default function GamePage() {
     user.id,
     user.name,
     state?.timeControl,
+    navigate,
     setGameState,
     applyMove,
     setGameOver,
@@ -153,6 +182,30 @@ export default function GamePage() {
     socket.emit('resign', { gameId, playerId: user.id });
   };
 
+  const handleOfferDraw = () => {
+    setDrawOfferedByMe(true);
+    socket.emit('offer_draw', { gameId, playerId: user.id });
+  };
+
+  const handleRespondDraw = (accepted) => {
+    setIncomingDraw(false);
+    socket.emit('respond_draw', { gameId, accepted });
+  };
+
+  const handleRematch = () => {
+    if (isAiMode) {
+      startAiGame();
+      return;
+    }
+    setRematchSent(true);
+    socket.emit('request_rematch', { gameId, playerId: user.id });
+  };
+
+  const handleAcceptRematch = () => {
+    setIncomingRematch(false);
+    socket.emit('accept_rematch', { gameId, timeControl });
+  };
+
   return (
     <div className="flex-1 flex items-center justify-center bg-gray-950 text-white p-3 sm:p-5">
       <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 w-full max-w-4xl">
@@ -177,23 +230,78 @@ export default function GamePage() {
 
             {error && <p className="text-red-400 text-sm">{error}</p>}
 
+            {incomingDraw && !gameOver && (
+              <div className="p-3 rounded-lg bg-amber-900/30 border border-amber-500/50 space-y-2 text-xs">
+                <p className="text-amber-200 font-medium">Opponent offered a draw</p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleRespondDraw(true)}
+                    className="flex-1 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 font-medium cursor-pointer"
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRespondDraw(false)}
+                    className="flex-1 py-1.5 rounded bg-gray-700 hover:bg-gray-600 cursor-pointer"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            )}
+
             {gameOver && (
               <div className="p-3 rounded-lg bg-emerald-900/50 border border-emerald-500/70 text-center text-sm font-medium">
                 Game Over — {gameOver.status} (Winner: {gameOver.winner})
               </div>
             )}
+
+            {incomingRematch && gameOver && (
+              <button
+                type="button"
+                onClick={handleAcceptRematch}
+                className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold cursor-pointer"
+              >
+                Accept Rematch
+              </button>
+            )}
           </div>
 
           <div className="flex lg:flex-col gap-2.5">
-            {!gameOver && (
+            {!gameOver ? (
+              <>
+                {!isAiMode && game?.status === 'in_progress' && (
+                  <button
+                    type="button"
+                    onClick={handleOfferDraw}
+                    disabled={drawOfferedByMe}
+                    className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 rounded-lg font-medium cursor-pointer"
+                  >
+                    {drawOfferedByMe ? 'Draw Offered' : 'Offer Draw'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResign}
+                  className="flex-1 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg font-medium cursor-pointer"
+                >
+                  Resign
+                </button>
+              </>
+            ) : (
               <button
-                onClick={handleResign}
-                className="flex-1 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg font-medium cursor-pointer"
+                type="button"
+                onClick={handleRematch}
+                disabled={rematchSent}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-lg font-medium cursor-pointer"
               >
-                Resign
+                {rematchSent ? 'Rematch Sent...' : 'Rematch'}
               </button>
             )}
             <button
+              type="button"
               onClick={() => navigate('/')}
               className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 rounded-lg font-medium cursor-pointer"
             >

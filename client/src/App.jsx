@@ -1,9 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import useAuthStore from './store/useAuthStore';
 import Header from './components/Header';
+import Sidebar from './components/Sidebar';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import GamePage from './pages/GamePage';
+import FriendsPage from './pages/FriendsPage';
+import SettingsPage from './pages/SettingsPage';
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore((s) => s.token);
@@ -15,13 +18,18 @@ export default function App() {
     <BrowserRouter>
       <div className="min-h-screen flex flex-col bg-gray-950 text-white">
         <Header />
-        <main className="flex-1 flex flex-col">
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
-            <Route path="/game/:id" element={<ProtectedRoute><GamePage /></ProtectedRoute>} />
-          </Routes>
-        </main>
+        <div className="flex-1 flex">
+          <Sidebar />
+          <main className="flex-1 flex flex-col">
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+              <Route path="/friends" element={<ProtectedRoute><FriendsPage /></ProtectedRoute>} />
+              <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+              <Route path="/game/:id" element={<ProtectedRoute><GamePage /></ProtectedRoute>} />
+            </Routes>
+          </main>
+        </div>
       </div>
     </BrowserRouter>
   );
