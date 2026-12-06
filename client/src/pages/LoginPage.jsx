@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { signin, signup, googleSignin, guestLogin } from '../services/authService';
 import useAuthStore from '../store/useAuthStore';
 import { GOOGLE_CLIENT_ID } from '../config/env';
@@ -7,56 +8,72 @@ import { GOOGLE_CLIENT_ID } from '../config/env';
 export default function LoginPage() {
   const [isSignup, setIsSignup] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [error, setError] = useState('');
   const googleBtnRef = useRef(null);
+  const initializedRef = useRef(false);
   const setAuth = useAuthStore((s) => s.setAuth);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || !window.google?.accounts?.id || !googleBtnRef.current) return;
+    if (!GOOGLE_CLIENT_ID) return;
 
-    window.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: async ({ credential }) => {
-        setError('');
-        try {
-          const data = await googleSignin({ credential });
-          setAuth(data.user, data.token);
-          navigate('/');
-        } catch (err) {
-          setError(err.response?.data?.message || 'Google sign-in failed');
-        }
-      },
-    });
+    const initGoogle = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return false;
 
-    window.google.accounts.id.renderButton(googleBtnRef.current, {
-      theme: 'filled_black',
-      size: 'large',
-      width: 336,
-      text: 'continue_with',
-    });
+      if (!initializedRef.current) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: async ({ credential }) => {
+            try {
+              const data = await googleSignin({ credential });
+              setAuth(data.user, data.token);
+              toast.success('Signed in with Google');
+              navigate('/');
+            } catch (err) {
+              toast.error(err.response?.data?.message || 'Google sign-in failed');
+            }
+          },
+        });
+        initializedRef.current = true;
+      }
+
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: 336,
+        text: 'signin_with',
+      });
+      return true;
+    };
+
+    if (initGoogle()) return;
+    const timer = setInterval(() => {
+      if (initGoogle()) clearInterval(timer);
+    }, 150);
+
+    return () => clearInterval(timer);
   }, [setAuth, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
     try {
       const data = isSignup ? await signup(form) : await signin(form);
       setAuth(data.user, data.token);
+      toast.success(isSignup ? 'Account created' : 'Signed in');
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Authentication failed');
+      toast.error(err.response?.data?.message || 'Authentication failed');
     }
   };
 
   const handleGuest = async () => {
-    setError('');
     try {
       const data = await guestLogin();
       setAuth(data.user, data.token);
+      toast.success('Playing as Guest');
       navigate('/');
     } catch {
-      setError('Guest login failed');
+      toast.error('Guest login failed');
     }
   };
 
@@ -64,7 +81,6 @@ export default function LoginPage() {
     <div className="flex-1 flex items-center justify-center bg-gray-950 text-white p-4">
       <div className="w-full max-w-sm bg-gray-900 p-6 rounded-xl border border-gray-800 space-y-4">
         <h1 className="text-2xl font-bold text-center">NBee Chess</h1>
-        {error && <p className="text-red-400 text-sm text-center">{error}</p>}
 
         <form onSubmit={handleSubmit} className="space-y-3">
           {isSignup && (
@@ -109,8 +125,8 @@ export default function LoginPage() {
         ) : (
           <button
             type="button"
-            onClick={() => setError('Set VITE_GOOGLE_CLIENT_ID in client/.env to enable Google Sign-In')}
-            className="w-full py-2.5 bg-white text-gray-900 hover:bg-gray-100 rounded font-medium flex items-center justify-center gap-2 cursor-pointer"
+            onClick={() => toast.error('Set VITE_GOOGLE_CLIENT_ID in client/.env to enable Google Sign-In')}
+            className="w-full py-2.5 px-4 bg-white text-gray-600 hover:bg-gray-50 rounded border border-gray-200 shadow-sm font-medium flex items-center justify-center gap-3 cursor-pointer"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -130,7 +146,7 @@ export default function LoginPage() {
                 d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
               />
             </svg>
-            Continue with Google
+            Sign in with Google
           </button>
         )}
 

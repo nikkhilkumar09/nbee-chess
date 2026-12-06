@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import useAuthStore from '../store/useAuthStore';
 import useGameStore from '../store/useGameStore';
 import { searchUsers } from '../services/userService';
-import { getFriends, sendFriendRequest, respondFriendRequest, removeFriend } from '../services/friendService';
+import {
+  getFriends,
+  sendFriendRequest,
+  respondFriendRequest,
+  removeFriend,
+  withdrawFriendRequest,
+} from '../services/friendService';
 import { socket } from '../services/socket';
 
 export default function FriendsPage() {
@@ -15,9 +22,9 @@ export default function FriendsPage() {
 
   const [friends, setFriends] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [outgoingRequests, setOutgoingRequests] = useState([]);
   const [sentIds, setSentIds] = useState(new Set());
   const [invitedId, setInvitedId] = useState(null);
-  const [inviteStatus, setInviteStatus] = useState('');
 
   const loadFriends = () => {
     if (!user || user.isGuest) return;
@@ -25,6 +32,7 @@ export default function FriendsPage() {
       .then((data) => {
         setFriends(data.friends || []);
         setRequests(data.incomingRequests || []);
+        setOutgoingRequests(data.outgoingRequests || []);
         setSentIds(new Set(data.outgoingUserIds || []));
       })
       .catch(() => {});
@@ -37,7 +45,7 @@ export default function FriendsPage() {
   useEffect(() => {
     const onDeclined = ({ byName }) => {
       setInvitedId(null);
-      setInviteStatus(`${byName} declined your invite`);
+      toast.info(`${byName} declined your invite`);
     };
     socket.on('game_invite_declined', onDeclined);
     return () => socket.off('game_invite_declined', onDeclined);
@@ -67,34 +75,56 @@ export default function FriendsPage() {
   }, [query]);
 
   const friendIdSet = new Set(friends.map((f) => String(f._id)));
+  const incomingByUserId = new Map(requests.map((r) => [String(r.from?._id), r._id]));
 
   const handleAddFriend = async (recipientId) => {
     try {
       const data = await sendFriendRequest(recipientId);
       if (data.status === 'accepted') {
-        loadFriends();
+        toast.success('Friend added');
       } else {
-        setSentIds((prev) => new Set(prev).add(String(recipientId)));
+        toast.success('Friend request sent');
       }
-    } catch {
-      setSentIds((prev) => new Set(prev).add(String(recipientId)));
+      loadFriends();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not send request');
     }
   };
 
   const handleRespond = async (requestId, action) => {
-    await respondFriendRequest(requestId, action);
-    loadFriends();
+    try {
+      await respondFriendRequest(requestId, action);
+      toast.success(action === 'accept' ? 'Friend request accepted' : 'Friend request rejected');
+      loadFriends();
+    } catch {
+      toast.error('Action failed');
+    }
   };
 
   const handleRemove = async (friendId) => {
-    await removeFriend(friendId);
-    loadFriends();
+    try {
+      await removeFriend(friendId);
+      toast.success('Friend removed');
+      loadFriends();
+    } catch {
+      toast.error('Could not remove friend');
+    }
+  };
+
+  const handleWithdrawSent = async (requestId) => {
+    try {
+      await withdrawFriendRequest(requestId);
+      toast.info('Friend request withdrawn');
+      loadFriends();
+    } catch {
+      toast.error('Could not withdraw request');
+    }
   };
 
   const handlePlayFriend = (friendId) => {
     if (!user) return;
     setInvitedId(friendId);
-    setInviteStatus('');
+    toast.info('Game invite sent');
     socket.emit('send_game_invite', {
       fromUser: { id: user.id, name: user.name },
       toUserId: friendId,
@@ -135,6 +165,7 @@ export default function FriendsPage() {
               results.map((u) => {
                 const id = String(u._id);
                 const isFriend = friendIdSet.has(id);
+                const incomingReqId = incomingByUserId.get(id);
                 const isSent = sentIds.has(id);
 
                 return (
@@ -142,6 +173,14 @@ export default function FriendsPage() {
                     <span className="text-sm text-gray-200">{u.name}</span>
                     {isFriend ? (
                       <span className="text-xs text-emerald-400 font-medium">Friend</span>
+                    ) : incomingReqId ? (
+                      <button
+                        type="button"
+                        onClick={() => handleRespond(incomingReqId, 'accept')}
+                        className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white cursor-pointer"
+                      >
+                        Accept
+                      </button>
                     ) : isSent ? (
                       <span className="text-xs text-gray-400">Sent</span>
                     ) : (
@@ -188,11 +227,26 @@ export default function FriendsPage() {
         </div>
       )}
 
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-300">Your Friends ({friends.length})</h2>
-          {inviteStatus && <span className="text-xs text-amber-400">{inviteStatus}</span>}
+      {outgoingRequests.length > 0 && (
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-2.5">
+          <h2 className="text-sm font-semibold text-gray-300">Sent Requests</h2>
+          {outgoingRequests.map((req) => (
+            <div key={req._id} className="flex items-center justify-between p-2 rounded-lg bg-gray-800/70">
+              <span className="text-sm text-gray-200">{req.to?.name}</span>
+              <button
+                type="button"
+                onClick={() => handleWithdrawSent(req._id)}
+                className="px-2.5 py-1 rounded bg-gray-700 hover:bg-red-600/80 text-xs text-gray-300 hover:text-white cursor-pointer"
+              >
+                Withdraw
+              </button>
+            </div>
+          ))}
         </div>
+      )}
+
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-2.5">
+        <h2 className="text-sm font-semibold text-gray-300">Your Friends ({friends.length})</h2>
 
         {friends.length === 0 ? (
           <p className="text-xs text-gray-500">No friends yet. Search above to add players.</p>

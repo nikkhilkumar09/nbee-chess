@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 import { socket } from '../services/socket';
 import useAuthStore from '../store/useAuthStore';
 import useGameStore from '../store/useGameStore';
@@ -31,12 +32,10 @@ export default function GamePage() {
     turn,
     clocks,
     lastSyncAt,
-    error,
     gameOver,
     setGameState,
     applyMove,
     setGameOver,
-    setError,
     resetGame,
   } = useGameStore();
   const { w: whiteMs, b: blackMs, activeTurn } = useClock();
@@ -66,9 +65,12 @@ export default function GamePage() {
       return () => resetGame();
     }
 
-    const handleMoveError = (err) => setError(err.message);
+    const handleMoveError = (err) => toast.error(err.message);
     const onDrawOffered = () => setIncomingDraw(true);
-    const onDrawDeclined = () => setDrawOfferedByMe(false);
+    const onDrawDeclined = () => {
+      setDrawOfferedByMe(false);
+      toast.info('Draw offer declined');
+    };
     const onRematchRequested = () => setIncomingRematch(true);
     const onRematchAccepted = ({ gameId: nextId, timeControl: nextTc }) => {
       navigate(`/game/${nextId}`, { state: { timeControl: nextTc } });
@@ -113,7 +115,6 @@ export default function GamePage() {
     setGameState,
     applyMove,
     setGameOver,
-    setError,
     resetGame,
   ]);
 
@@ -160,7 +161,7 @@ export default function GamePage() {
     if (isAiMode) {
       if (turn !== 'w') return;
       const result = makeLocalMove(fen, move);
-      if (!result.valid) return setError(result.message);
+      if (!result.valid) return toast.error(result.message);
 
       const elapsed = lastSyncAt ? Math.max(0, Date.now() - lastSyncAt) : 0;
       const nextClocks = {
@@ -227,8 +228,6 @@ export default function GamePage() {
                 </span>
               )}
             </div>
-
-            {error && <p className="text-red-400 text-sm">{error}</p>}
 
             {incomingDraw && !gameOver && (
               <div className="p-3 rounded-lg bg-amber-900/30 border border-amber-500/50 space-y-2 text-xs">

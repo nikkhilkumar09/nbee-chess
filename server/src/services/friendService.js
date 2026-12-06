@@ -21,6 +21,7 @@ export const getFriendsData = async (userId) => {
 
   const friends = [];
   const incomingRequests = [];
+  const outgoingRequests = [];
   const outgoingUserIds = [];
 
   for (const rel of relations) {
@@ -29,12 +30,13 @@ export const getFriendsData = async (userId) => {
       friends.push(isRequester ? rel.recipient : rel.requester);
     } else if (isRequester) {
       outgoingUserIds.push(String(rel.recipient._id));
+      outgoingRequests.push({ _id: rel._id, to: rel.recipient });
     } else {
       incomingRequests.push({ _id: rel._id, from: rel.requester });
     }
   }
 
-  return { friends, incomingRequests, outgoingUserIds };
+  return { friends, incomingRequests, outgoingRequests, outgoingUserIds };
 };
 
 export const sendFriendRequest = async (requesterId, recipientId) => {
@@ -97,4 +99,13 @@ export const removeFriend = async (userId, friendId) => {
       { requester: friendId, recipient: userId },
     ],
   });
+};
+
+export const withdrawFriendRequest = async (requestId, userId) => {
+  const deleted = await Friend.findOneAndDelete({
+    _id: requestId,
+    requester: userId,
+    status: 'pending',
+  });
+  if (!deleted) throw createHttpError(404, 'Sent request not found');
 };

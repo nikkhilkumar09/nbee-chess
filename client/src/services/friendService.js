@@ -10,3 +10,6 @@ export const respondFriendRequest = (requestId, action) =>
 
 export const removeFriend = (friendId) =>
   api.delete(`/friends/${friendId}`).then((res) => res.data);
+
+export const withdrawFriendRequest = (requestId) =>
+  api.delete(`/friends/request/${requestId}`).then((res) => res.data);

@@ -1,7 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import useAuthStore from './store/useAuthStore';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
+import GameInvitePopup from './components/GameInvitePopup';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import GamePage from './pages/GamePage';
@@ -16,8 +18,10 @@ function ProtectedRoute({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <Toaster richColors theme="dark" position="top-right" />
       <div className="min-h-screen flex flex-col bg-gray-950 text-white">
         <Header />
+        <GameInvitePopup />
         <div className="flex-1 flex">
           <Sidebar />
           <main className="flex-1 flex flex-col">
