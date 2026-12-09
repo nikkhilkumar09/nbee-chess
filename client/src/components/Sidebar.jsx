@@ -5,6 +5,7 @@ import { socket } from '../services/socket';
 const NAV_ITEMS = [
   { to: '/', label: 'Play', end: true },
   { to: '/friends', label: 'Friends' },
+  { to: '/stats', label: 'Stats' },
   { to: '/settings', label: 'Settings' },
 ];
 

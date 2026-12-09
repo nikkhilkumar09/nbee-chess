@@ -152,3 +152,32 @@ export const getGameHistoryById = async (id) => {
   }
   return game;
 };
+
+export const getUserStats = async (userId) => {
+  const games = await Game.find({
+    $or: [{ 'whitePlayer.id': userId }, { 'blackPlayer.id': userId }],
+  }).sort({ createdAt: -1 });
+
+  let wins = 0;
+  let losses = 0;
+  let draws = 0;
+
+  for (const g of games) {
+    if (g.winner === 'draw' || g.status === 'draw') {
+      draws++;
+    } else if (g.winner) {
+      const isWhite = g.whitePlayer?.id === userId;
+      const won = (isWhite && g.winner === 'white') || (!isWhite && g.winner === 'black');
+      if (won) wins++;
+      else losses++;
+    }
+  }
+
+  return {
+    totalPlayed: games.length,
+    wins,
+    losses,
+    draws,
+    recentMatches: games.slice(0, 3),
+  };
+};

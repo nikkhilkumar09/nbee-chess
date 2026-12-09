@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 import useGameStore from '../store/useGameStore';
-import { getUserGames } from '../services/gameService';
 import { socket } from '../services/socket';
 
 const TIME_CONTROLS = [
@@ -15,18 +14,11 @@ const DIFFICULTIES = ['easy', 'hard'];
 export default function HomePage() {
   const [selectedTc, setSelectedTc] = useState(TIME_CONTROLS[0]);
   const [difficulty, setDifficulty] = useState('easy');
-  const [games, setGames] = useState([]);
   const [finding, setFinding] = useState(false);
 
   const user = useAuthStore((s) => s.user);
   const setGlobalTimeControl = useGameStore((s) => s.setTimeControl);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    getUserGames()
-      .then((data) => setGames(data.games || []))
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     const onMatchFound = ({ gameId, timeControl }) => {
@@ -138,20 +130,6 @@ export default function HomePage() {
             Play vs Computer
           </button>
         </div>
-
-        {games.length > 0 && (
-          <div className="pt-2 border-t border-gray-800 space-y-2">
-            <h2 className="text-sm font-semibold text-gray-400">Recent Matches</h2>
-            <div className="max-h-36 overflow-y-auto space-y-1.5 text-xs">
-              {games.map((g) => (
-                <div key={g._id} className="flex justify-between p-2 rounded bg-gray-800/60">
-                  <span>{g.whitePlayer?.name} vs {g.blackPlayer?.name}</span>
-                  <span className="text-emerald-400 capitalize">{g.winner || g.status}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
