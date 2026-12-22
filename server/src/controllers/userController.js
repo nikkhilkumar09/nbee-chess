@@ -3,6 +3,7 @@ import {
   updateUserById,
   deleteUserById,
   searchUsersByQuery,
+  getSuggestedUsers,
 } from '../services/userService.js';
 
 export const getUser = async (req, res, next) => {
@@ -36,6 +37,16 @@ export const searchUsers = async (req, res, next) => {
   try {
     const users = await searchUsersByQuery(req.query.q, req.user.id);
     res.status(200).json({ success: true, users });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSuggestions = async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const data = await getSuggestedUsers(req.user.id, page, 3);
+    res.status(200).json({ success: true, ...data });
   } catch (error) {
     next(error);
   }

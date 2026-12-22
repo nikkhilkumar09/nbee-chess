@@ -11,3 +11,6 @@ export const deleteUser = (id) =>
 
 export const searchUsers = (q) =>
   api.get('/users/search', { params: { q } }).then((res) => res.data);
+
+export const getSuggestedUsers = (page = 1) =>
+  api.get('/users/suggestions', { params: { page } }).then((res) => res.data);

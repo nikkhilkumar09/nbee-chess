@@ -55,7 +55,10 @@ export const makeLocalMove = (fen, move) => {
     return {
       valid: true,
       newFen: chess.fen(),
+      san: result.san,
+      lastMove: { from: result.from, to: result.to },
       turn: chess.turn(),
+      isCheck: chess.inCheck(),
       isGameOver: chess.isGameOver(),
       isCheckmate: chess.isCheckmate(),
     };

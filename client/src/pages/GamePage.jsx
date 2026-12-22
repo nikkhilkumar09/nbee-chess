@@ -6,10 +6,23 @@ import useAuthStore from '../store/useAuthStore';
 import useGameStore from '../store/useGameStore';
 import useClock from '../hooks/useClock';
 import { makeLocalMove, pickAiMove } from '../utils/aiEngine';
+import {
+  playMoveSound,
+  playCaptureSound,
+  playCheckSound,
+  playGameOverSound,
+} from '../services/soundService';
 import Board from '../components/Board';
 import Clock from '../components/Clock';
 
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+const triggerMoveSound = (data) => {
+  if (data.isGameOver) return playGameOverSound();
+  if (data.isCheck) return playCheckSound();
+  if (data.san?.includes('x')) return playCaptureSound();
+  return playMoveSound();
+};
 
 export default function GamePage() {
   const { id: gameId } = useParams();
@@ -31,6 +44,8 @@ export default function GamePage() {
     fen,
     turn,
     clocks,
+    lastMove,
+    moves,
     lastSyncAt,
     gameOver,
     setGameState,
@@ -66,6 +81,14 @@ export default function GamePage() {
     }
 
     const handleMoveError = (err) => toast.error(err.message);
+    const onMoveMade = (data) => {
+      applyMove(data);
+      triggerMoveSound(data);
+    };
+    const onGameOver = (data) => {
+      setGameOver(data);
+      playGameOverSound();
+    };
     const onDrawOffered = () => setIncomingDraw(true);
     const onDrawDeclined = () => {
       setDrawOfferedByMe(false);
@@ -84,9 +107,9 @@ export default function GamePage() {
     });
 
     socket.on('game_state', setGameState);
-    socket.on('move_made', applyMove);
+    socket.on('move_made', onMoveMade);
     socket.on('move_error', handleMoveError);
-    socket.on('game_over', setGameOver);
+    socket.on('game_over', onGameOver);
     socket.on('draw_offered', onDrawOffered);
     socket.on('draw_declined', onDrawDeclined);
     socket.on('rematch_requested', onRematchRequested);
@@ -94,9 +117,9 @@ export default function GamePage() {
 
     return () => {
       socket.off('game_state', setGameState);
-      socket.off('move_made', applyMove);
+      socket.off('move_made', onMoveMade);
       socket.off('move_error', handleMoveError);
-      socket.off('game_over', setGameOver);
+      socket.off('game_over', onGameOver);
       socket.off('draw_offered', onDrawOffered);
       socket.off('draw_declined', onDrawDeclined);
       socket.off('rematch_requested', onRematchRequested);
@@ -120,8 +143,14 @@ export default function GamePage() {
 
   useEffect(() => {
     if (!isAiMode || gameOver || !game || game.status !== 'in_progress') return;
-    if (whiteMs <= 0) setGameOver({ status: 'timeout', winner: 'black', clocks: { w: 0, b: blackMs } });
-    if (blackMs <= 0) setGameOver({ status: 'timeout', winner: 'white', clocks: { w: whiteMs, b: 0 } });
+    if (whiteMs <= 0) {
+      setGameOver({ status: 'timeout', winner: 'black', clocks: { w: 0, b: blackMs } });
+      playGameOverSound();
+    }
+    if (blackMs <= 0) {
+      setGameOver({ status: 'timeout', winner: 'white', clocks: { w: whiteMs, b: 0 } });
+      playGameOverSound();
+    }
   }, [isAiMode, gameOver, game, whiteMs, blackMs, setGameOver]);
 
   useEffect(() => {
@@ -140,6 +169,7 @@ export default function GamePage() {
         b: Math.max(0, clocks.b - elapsed) + timeControl.incrementMs,
       };
       applyMove({ ...result, game: { ...game, fen: result.newFen, turn: result.turn }, clocks: nextClocks });
+      triggerMoveSound(result);
     }, 350);
 
     return () => clearTimeout(timer);
@@ -169,6 +199,7 @@ export default function GamePage() {
         b: clocks.b,
       };
       applyMove({ ...result, game: { ...game, fen: result.newFen, turn: result.turn }, clocks: nextClocks });
+      triggerMoveSound(result);
       return;
     }
 
@@ -178,6 +209,7 @@ export default function GamePage() {
   const handleResign = () => {
     if (isAiMode) {
       setGameOver({ status: 'resigned', winner: 'black' });
+      playGameOverSound();
       return;
     }
     socket.emit('resign', { gameId, playerId: user.id });
@@ -207,20 +239,25 @@ export default function GamePage() {
     socket.emit('accept_rematch', { gameId, timeControl });
   };
 
+  const movePairs = [];
+  for (let i = 0; i < moves.length; i += 2) {
+    movePairs.push({ num: i / 2 + 1, w: moves[i], b: moves[i + 1] || '' });
+  }
+
   return (
     <div className="flex-1 flex items-center justify-center bg-gray-950 text-white p-3 sm:p-5">
       <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 w-full max-w-4xl">
         <div className="w-[min(92vw,calc(100vh-12.5rem))] max-w-[560px] flex flex-col gap-2">
           <Clock name={topPlayer.name} ms={topPlayer.ms} isActive={topPlayer.isActive} />
-          <Board fen={fen} playerColor={playerColor} onMove={handleMove} />
+          <Board fen={fen} playerColor={playerColor} lastMove={lastMove} onMove={handleMove} />
           <Clock name={bottomPlayer.name} ms={bottomPlayer.ms} isActive={bottomPlayer.isActive} />
         </div>
 
         <div className="w-[min(92vw,calc(100vh-12.5rem))] max-w-[560px] lg:w-72 bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
+          <div className="space-y-3 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between border-b border-gray-800 pb-2.5">
               <span className="text-sm font-semibold text-gray-200">
-                {isAiMode ? `vs AI (${difficulty})` : `Room: ${gameId}`}
+                {isAiMode ? `vs AI (${difficulty})` : 'Online Match'}
               </span>
               {!gameOver && game?.status === 'in_progress' && (
                 <span className="text-xs px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">
@@ -266,6 +303,20 @@ export default function GamePage() {
                 Accept Rematch
               </button>
             )}
+
+            <div className="flex-1 min-h-[100px] max-h-64 overflow-y-auto bg-gray-950/50 border border-gray-800 rounded-lg p-2.5 text-xs space-y-1">
+              {movePairs.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">No moves yet</p>
+              ) : (
+                movePairs.map((m) => (
+                  <div key={m.num} className="grid grid-cols-[2rem_1fr_1fr] gap-2 px-1 py-0.5 rounded hover:bg-gray-800/50 font-mono">
+                    <span className="text-gray-500">{m.num}.</span>
+                    <span className="text-gray-200">{m.w}</span>
+                    <span className="text-gray-300">{m.b}</span>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
           <div className="flex lg:flex-col gap-2.5">

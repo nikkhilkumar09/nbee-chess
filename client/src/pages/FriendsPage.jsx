@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import useAuthStore from '../store/useAuthStore';
 import useGameStore from '../store/useGameStore';
-import { searchUsers } from '../services/userService';
+import { searchUsers, getSuggestedUsers } from '../services/userService';
 import {
   getFriends,
   sendFriendRequest,
@@ -26,6 +26,26 @@ export default function FriendsPage() {
   const [sentIds, setSentIds] = useState(new Set());
   const [invitedId, setInvitedId] = useState(null);
 
+  const [suggestions, setSuggestions] = useState([]);
+  const [sugPage, setSugPage] = useState(1);
+  const [hasMoreSug, setHasMoreSug] = useState(false);
+  const [loadingSug, setLoadingSug] = useState(false);
+
+  const loadSuggestions = async (page = 1) => {
+    if (!user || user.isGuest) return;
+    setLoadingSug(true);
+    try {
+      const data = await getSuggestedUsers(page);
+      setSuggestions((prev) => (page === 1 ? data.users || [] : [...prev, ...(data.users || [])]));
+      setSugPage(page);
+      setHasMoreSug(Boolean(data.hasMore));
+    } catch {
+      // ignore
+    } finally {
+      setLoadingSug(false);
+    }
+  };
+
   const loadFriends = () => {
     if (!user || user.isGuest) return;
     getFriends()
@@ -40,6 +60,7 @@ export default function FriendsPage() {
 
   useEffect(() => {
     loadFriends();
+    loadSuggestions(1);
   }, [user]);
 
   useEffect(() => {
@@ -273,6 +294,46 @@ export default function FriendsPage() {
               </div>
             </div>
           ))
+        )}
+      </div>
+
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-2.5">
+        <h2 className="text-sm font-semibold text-gray-300">Suggested Players</h2>
+        {suggestions.length === 0 && !loadingSug ? (
+          <p className="text-xs text-gray-500">No new players to suggest right now.</p>
+        ) : (
+          <div className="space-y-2">
+            {suggestions.map((u) => {
+              const id = String(u._id);
+              const isSent = sentIds.has(id);
+              return (
+                <div key={id} className="flex items-center justify-between p-2 rounded-lg bg-gray-800/70">
+                  <span className="text-sm text-gray-200">{u.name}</span>
+                  {isSent ? (
+                    <span className="text-xs text-gray-400">Sent</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleAddFriend(id)}
+                      className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            {hasMoreSug && (
+              <button
+                type="button"
+                disabled={loadingSug}
+                onClick={() => loadSuggestions(sugPage + 1)}
+                className="w-full py-2 rounded-lg bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-xs font-medium text-gray-300 cursor-pointer"
+              >
+                {loadingSug ? 'Loading...' : 'Load More'}
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

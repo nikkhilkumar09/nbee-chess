@@ -114,7 +114,13 @@ export const makeMove = async (gameId, playerId, move, onTimeout) => {
     scheduleTimeout(gameId, onTimeout);
   }
 
-  return { ...result, game, clocks: game.clocks, serverNow: now };
+  return {
+    ...result,
+    lastMove: { from: move.from, to: move.to },
+    game,
+    clocks: game.clocks,
+    serverNow: now,
+  };
 };
 
 export const endGame = async (gameId, status, winner) => {

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import User from '../models/userModel.js';
+import Friend from '../models/friendModel.js';
 
 const createHttpError = (statusCode, message) => {
   const err = new Error(message);
@@ -45,4 +46,36 @@ export const searchUsersByQuery = async (query, currentUserId) => {
   }
 
   return User.find(filter).select('_id name avatar').limit(10);
+};
+
+export const getSuggestedUsers = async (currentUserId, page = 1, limit = 3) => {
+  const excludeIds = [];
+
+  if (mongoose.Types.ObjectId.isValid(currentUserId)) {
+    excludeIds.push(currentUserId);
+    const relations = await Friend.find({
+      $or: [{ requester: currentUserId }, { recipient: currentUserId }],
+    }).select('requester recipient');
+
+    for (const rel of relations) {
+      excludeIds.push(rel.requester, rel.recipient);
+    }
+  }
+
+  const filter = {
+    role: { $ne: 'admin' },
+    ...(excludeIds.length && { _id: { $nin: excludeIds } }),
+  };
+
+  const skip = (page - 1) * limit;
+  const docs = await User.find(filter)
+    .select('_id name avatar')
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit + 1);
+
+  return {
+    users: docs.slice(0, limit),
+    hasMore: docs.length > limit,
+  };
 };

@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { Chess } from 'chess.js';
 import ChessPiece from './ChessPiece';
 
-export default function Board({ fen, playerColor, onMove }) {
+const PROMO_PIECES = ['q', 'r', 'b', 'n'];
+
+export default function Board({ fen, playerColor, lastMove, onMove }) {
   const [selected, setSelected] = useState(null);
+  const [pendingPromo, setPendingPromo] = useState(null);
+
   const chess = new Chess(fen);
   const board = chess.board();
 
@@ -12,8 +16,21 @@ export default function Board({ fen, playerColor, onMove }) {
     : [];
 
   const handleSquareClick = (square) => {
+    if (pendingPromo) return;
+
     if (selected && legalMoves.includes(square)) {
-      onMove({ from: selected, to: square, promotion: 'q' });
+      const movingPiece = chess.get(selected);
+      const isPromo =
+        movingPiece?.type === 'p' &&
+        ((movingPiece.color === 'w' && square[1] === '8') ||
+          (movingPiece.color === 'b' && square[1] === '1'));
+
+      if (isPromo) {
+        setPendingPromo({ from: selected, to: square });
+        return;
+      }
+
+      onMove({ from: selected, to: square });
       setSelected(null);
       return;
     }
@@ -26,48 +43,83 @@ export default function Board({ fen, playerColor, onMove }) {
     }
   };
 
+  const handleSelectPromo = (pieceType) => {
+    if (!pendingPromo) return;
+    onMove({ ...pendingPromo, promotion: pieceType });
+    setPendingPromo(null);
+    setSelected(null);
+  };
+
   const rows = playerColor === 'b' ? [...board].reverse() : board;
 
   return (
-    <div className="grid grid-cols-8 grid-rows-8 w-full aspect-square border-2 border-gray-700 rounded-sm overflow-hidden select-none shadow-2xl">
-      {rows.map((row, rIdx) => {
-        const cols = playerColor === 'b' ? [...row].reverse() : row;
-        const rank = playerColor === 'b' ? rIdx + 1 : 8 - rIdx;
+    <div className="relative w-full aspect-square">
+      <div className="grid grid-cols-8 grid-rows-8 w-full h-full border-2 border-gray-700 rounded-sm overflow-hidden select-none shadow-2xl">
+        {rows.map((row, rIdx) => {
+          const cols = playerColor === 'b' ? [...row].reverse() : row;
+          const rank = playerColor === 'b' ? rIdx + 1 : 8 - rIdx;
 
-        return cols.map((cell, cIdx) => {
-          const file = String.fromCharCode(97 + (playerColor === 'b' ? 7 - cIdx : cIdx));
-          const square = `${file}${rank}`;
-          const isDark = (rIdx + cIdx) % 2 === 1;
-          const isSelected = selected === square;
-          const isHint = legalMoves.includes(square);
-          const coordColor = isDark ? 'text-[#eeeed2]/80' : 'text-[#4e8c5d]/90';
+          return cols.map((cell, cIdx) => {
+            const file = String.fromCharCode(97 + (playerColor === 'b' ? 7 - cIdx : cIdx));
+            const square = `${file}${rank}`;
+            const isDark = (rIdx + cIdx) % 2 === 1;
+            const isSelected = selected === square;
+            const isLastMove = lastMove?.from === square || lastMove?.to === square;
+            const isHint = legalMoves.includes(square);
+            const coordColor = isDark ? 'text-[#eeeed2]/80' : 'text-[#4e8c5d]/90';
 
-          return (
-            <div
-              key={square}
-              onClick={() => handleSquareClick(square)}
-              className={`aspect-square flex items-center justify-center cursor-pointer relative ${
-                isSelected ? 'bg-amber-300/80' : isDark ? 'bg-[#4e8c5d]' : 'bg-[#eeeed2]'
-              }`}
-            >
-              {cIdx === 0 && (
-                <span className={`absolute top-0.5 left-1 text-[10px] font-bold leading-none ${coordColor}`}>
-                  {rank}
-                </span>
-              )}
-              {rIdx === 7 && (
-                <span className={`absolute bottom-0.5 right-1 text-[10px] font-bold leading-none ${coordColor}`}>
-                  {file}
-                </span>
-              )}
-              {cell && <ChessPiece color={cell.color} type={cell.type} />}
-              {isHint && (
-                <span className="absolute w-3.5 h-3.5 rounded-full bg-black/25" />
-              )}
-            </div>
-          );
-        });
-      })}
+            const squareBg = isSelected
+              ? 'bg-amber-300/80'
+              : isLastMove
+                ? isDark
+                  ? 'bg-[#8db351]'
+                  : 'bg-[#f6f669]'
+                : isDark
+                  ? 'bg-[#4e8c5d]'
+                  : 'bg-[#eeeed2]';
+
+            return (
+              <div
+                key={square}
+                onClick={() => handleSquareClick(square)}
+                className={`aspect-square flex items-center justify-center cursor-pointer relative ${squareBg}`}
+              >
+                {cIdx === 0 && (
+                  <span className={`absolute top-0.5 left-1 text-[10px] font-bold leading-none ${coordColor}`}>
+                    {rank}
+                  </span>
+                )}
+                {rIdx === 7 && (
+                  <span className={`absolute bottom-0.5 right-1 text-[10px] font-bold leading-none ${coordColor}`}>
+                    {file}
+                  </span>
+                )}
+                {cell && <ChessPiece color={cell.color} type={cell.type} />}
+                {isHint && (
+                  <span className="absolute w-3.5 h-3.5 rounded-full bg-black/25" />
+                )}
+              </div>
+            );
+          });
+        })}
+      </div>
+
+      {pendingPromo && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-20 rounded-sm">
+          <div className="bg-gray-900 border border-gray-700 rounded-xl p-3 flex items-center gap-2 shadow-2xl">
+            {PROMO_PIECES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => handleSelectPromo(type)}
+                className="w-14 h-14 rounded-lg bg-gray-800 hover:bg-emerald-600/30 border border-gray-700 hover:border-emerald-500 flex items-center justify-center cursor-pointer"
+              >
+                <ChessPiece color={playerColor} type={type} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

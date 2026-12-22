@@ -9,6 +9,8 @@ const useGameStore = create((set) => ({
   turn: 'w',
   clocks: DEFAULT_CLOCKS,
   timeControl: { initialMs: 600000, incrementMs: 0 },
+  lastMove: null,
+  moves: [],
   lastSyncAt: null,
   gameOver: null,
   error: '',
@@ -21,16 +23,20 @@ const useGameStore = create((set) => ({
       fen: data.fen || DEFAULT_FEN,
       turn: data.turn || 'w',
       clocks: data.clocks || DEFAULT_CLOCKS,
+      lastMove: data.lastMove || null,
+      moves: [],
       lastSyncAt: Date.now(),
       error: '',
     }),
 
   applyMove: (data) =>
-    set({
+    set((state) => ({
       fen: data.newFen,
       turn: data.turn,
       game: data.game,
       clocks: data.clocks || data.game?.clocks || DEFAULT_CLOCKS,
+      lastMove: data.lastMove || state.lastMove,
+      moves: data.san ? [...state.moves, data.san] : state.moves,
       lastSyncAt: Date.now(),
       error: '',
       gameOver: data.isGameOver
@@ -39,7 +45,7 @@ const useGameStore = create((set) => ({
             winner: data.isCheckmate ? (data.turn === 'b' ? 'white' : 'black') : 'draw',
           }
         : null,
-    }),
+    })),
 
   setGameOver: (gameOver) =>
     set((state) => ({
@@ -55,6 +61,8 @@ const useGameStore = create((set) => ({
       fen: DEFAULT_FEN,
       turn: 'w',
       clocks: DEFAULT_CLOCKS,
+      lastMove: null,
+      moves: [],
       lastSyncAt: null,
       gameOver: null,
       error: '',
