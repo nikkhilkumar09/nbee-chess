@@ -3,6 +3,7 @@ import {
   signinUser,
   signinWithGoogleUser,
   createGuestSession,
+  refreshUserToken,
 } from '../services/authService.js';
 
 export const signup = async (req, res, next) => {
@@ -35,4 +36,13 @@ export const signinWithGoogle = async (req, res, next) => {
 export const guestLogin = (req, res) => {
   const result = createGuestSession();
   res.status(200).json({ success: true, ...result });
+};
+
+export const refreshToken = async (req, res, next) => {
+  try {
+    const result = await refreshUserToken(req.body.refreshToken);
+    res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    next(error);
+  }
 };

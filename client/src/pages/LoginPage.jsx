@@ -25,7 +25,7 @@ export default function LoginPage() {
           callback: async ({ credential }) => {
             try {
               const data = await googleSignin({ credential });
-              setAuth(data.user, data.token);
+              setAuth(data.user, data.token, data.refreshToken);
               toast.success('Signed in with Google');
               navigate('/');
             } catch (err) {
@@ -58,7 +58,7 @@ export default function LoginPage() {
     e.preventDefault();
     try {
       const data = isSignup ? await signup(form) : await signin(form);
-      setAuth(data.user, data.token);
+      setAuth(data.user, data.token, data.refreshToken);
       toast.success(isSignup ? 'Account created' : 'Signed in');
       navigate('/');
     } catch (err) {
@@ -69,7 +69,7 @@ export default function LoginPage() {
   const handleGuest = async () => {
     try {
       const data = await guestLogin();
-      setAuth(data.user, data.token);
+      setAuth(data.user, data.token, data.refreshToken);
       toast.success('Playing as Guest');
       navigate('/');
     } catch {
