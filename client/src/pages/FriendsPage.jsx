@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import useAuthStore from '../store/useAuthStore';
 import useGameStore from '../store/useGameStore';
@@ -15,6 +16,7 @@ import { socket } from '../services/socket';
 export default function FriendsPage() {
   const user = useAuthStore((s) => s.user);
   const timeControl = useGameStore((s) => s.timeControl);
+  const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -276,6 +278,13 @@ export default function FriendsPage() {
             <div key={f._id} className="flex items-center justify-between p-2.5 rounded-lg bg-gray-800/70 gap-2">
               <span className="text-sm text-gray-200 truncate">{f.name}</span>
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate(`/chat/${f._id}`)}
+                  className="px-3 py-1 rounded bg-gray-700 hover:bg-gray-600 text-xs font-medium text-gray-200 cursor-pointer"
+                >
+                  Chat
+                </button>
                 <button
                   type="button"
                   onClick={() => handlePlayFriend(f._id)}

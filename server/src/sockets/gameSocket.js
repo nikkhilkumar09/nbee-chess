@@ -1,4 +1,5 @@
 import { createGame, joinGame, getGame, makeMove, endGame } from '../services/gameService.js';
+import { saveMessage } from '../services/messageService.js';
 
 const matchQueue = new Map();
 
@@ -133,5 +134,13 @@ export const registerGameHandlers = (io, socket) => {
     } else {
       io.to(`user:${fromUserId}`).emit('game_invite_declined', { byName: toUser.name });
     }
+  });
+
+  socket.on('send_message', async ({ senderId, receiverId, text }) => {
+    if (!senderId || !receiverId) return;
+    const message = await saveMessage(senderId, receiverId, text);
+    if (!message) return;
+    io.to(`user:${receiverId}`).emit('receive_message', message);
+    io.to(`user:${senderId}`).emit('receive_message', message);
   });
 };
