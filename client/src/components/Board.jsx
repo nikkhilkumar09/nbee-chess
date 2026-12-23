@@ -15,30 +15,51 @@ export default function Board({ fen, playerColor, lastMove, onMove }) {
     ? chess.moves({ square: selected, verbose: true }).map((m) => m.to)
     : [];
 
+  const tryMove = (from, to) => {
+    const validTargets = chess.moves({ square: from, verbose: true }).map((m) => m.to);
+    if (!validTargets.includes(to)) return false;
+
+    const movingPiece = chess.get(from);
+    const isPromo =
+      movingPiece?.type === 'p' &&
+      ((movingPiece.color === 'w' && to[1] === '8') ||
+        (movingPiece.color === 'b' && to[1] === '1'));
+
+    if (isPromo) {
+      setPendingPromo({ from, to });
+      return true;
+    }
+
+    onMove({ from, to });
+    setSelected(null);
+    return true;
+  };
+
   const handleSquareClick = (square) => {
     if (pendingPromo) return;
-
-    if (selected && legalMoves.includes(square)) {
-      const movingPiece = chess.get(selected);
-      const isPromo =
-        movingPiece?.type === 'p' &&
-        ((movingPiece.color === 'w' && square[1] === '8') ||
-          (movingPiece.color === 'b' && square[1] === '1'));
-
-      if (isPromo) {
-        setPendingPromo({ from: selected, to: square });
-        return;
-      }
-
-      onMove({ from: selected, to: square });
-      setSelected(null);
-      return;
-    }
+    if (selected && tryMove(selected, square)) return;
 
     const piece = chess.get(square);
     if (piece && piece.color === playerColor && chess.turn() === playerColor) {
       setSelected(square);
     } else {
+      setSelected(null);
+    }
+  };
+
+  const handleDragStart = (e, square) => {
+    if (pendingPromo) return e.preventDefault();
+    e.dataTransfer.setData('text/plain', square);
+    e.dataTransfer.effectAllowed = 'move';
+    setSelected(square);
+  };
+
+  const handleDrop = (e, toSquare) => {
+    e.preventDefault();
+    if (pendingPromo) return;
+    const fromSquare = e.dataTransfer.getData('text/plain') || selected;
+    if (!fromSquare || fromSquare === toSquare) return;
+    if (!tryMove(fromSquare, toSquare)) {
       setSelected(null);
     }
   };
@@ -66,6 +87,7 @@ export default function Board({ fen, playerColor, lastMove, onMove }) {
             const isSelected = selected === square;
             const isLastMove = lastMove?.from === square || lastMove?.to === square;
             const isHint = legalMoves.includes(square);
+            const canDrag = Boolean(cell && cell.color === playerColor && chess.turn() === playerColor);
             const coordColor = isDark ? 'text-[#eeeed2]/80' : 'text-[#4e8c5d]/90';
 
             const squareBg = isSelected
@@ -82,6 +104,8 @@ export default function Board({ fen, playerColor, lastMove, onMove }) {
               <div
                 key={square}
                 onClick={() => handleSquareClick(square)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => handleDrop(e, square)}
                 className={`aspect-square flex items-center justify-center cursor-pointer relative ${squareBg}`}
               >
                 {cIdx === 0 && (
@@ -94,9 +118,17 @@ export default function Board({ fen, playerColor, lastMove, onMove }) {
                     {file}
                   </span>
                 )}
-                {cell && <ChessPiece color={cell.color} type={cell.type} />}
+                {cell && (
+                  <div
+                    draggable={canDrag}
+                    onDragStart={(e) => handleDragStart(e, square)}
+                    className={`w-full h-full flex items-center justify-center ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  >
+                    <ChessPiece color={cell.color} type={cell.type} />
+                  </div>
+                )}
                 {isHint && (
-                  <span className="absolute w-3.5 h-3.5 rounded-full bg-black/25" />
+                  <span className="absolute w-3.5 h-3.5 rounded-full bg-black/25 pointer-events-none" />
                 )}
               </div>
             );
