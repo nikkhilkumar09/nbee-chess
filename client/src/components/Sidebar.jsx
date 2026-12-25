@@ -10,6 +10,18 @@ const NAV_ITEMS = [
   { to: '/settings', label: 'Settings' },
 ];
 
+const ADMIN_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard', end: true },
+  { to: '/users', label: 'Users' },
+];
+
+const linkClass = ({ isActive }) =>
+  `block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+    isActive
+      ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
+      : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+  }`;
+
 export default function Sidebar() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
@@ -24,24 +36,28 @@ export default function Sidebar() {
 
   return (
     <aside className="w-48 sm:w-52 bg-gray-900/90 border-r border-gray-800 p-3 flex flex-col justify-between shrink-0">
-      <nav className="space-y-1">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              `block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
-                  : 'text-gray-300 hover:bg-gray-800 hover:text-white'
-              }`
-            }
-          >
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
+      <div>
+        <nav className="space-y-1">
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        {user.role === 'admin' && (
+          <div className="mt-3 pt-3 border-t border-gray-800 space-y-1">
+            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+              Admin
+            </p>
+            {ADMIN_ITEMS.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+        )}
+      </div>
 
       <button
         type="button"

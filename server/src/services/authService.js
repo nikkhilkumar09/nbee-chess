@@ -19,7 +19,7 @@ const createHttpError = (statusCode, message) => {
 
 const generateToken = (user) =>
   jwt.sign(
-    { id: user._id, email: user.email, isGuest: false },
+    { id: user._id, email: user.email, role: user.role || 'user', isGuest: false },
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN }
   );
@@ -32,6 +32,7 @@ const formatUser = (user) => ({
   name: user.name,
   email: user.email,
   avatar: user.avatar,
+  role: user.role || 'user',
 });
 
 export const signupUser = async ({ name, email, password }) => {
@@ -67,6 +68,9 @@ export const signinUser = async ({ email, password }) => {
   if (!isMatch) {
     throw createHttpError(401, 'Invalid credentials');
   }
+  if (user.isActive === false) {
+    throw createHttpError(403, 'Account is inactive');
+  }
 
   return {
     token: generateToken(user),
@@ -100,10 +104,15 @@ export const signinWithGoogleUser = async ({ credential, name, email, googleId, 
 
   if (!user) {
     user = await User.create({ name: name || 'Google User', email, googleId, avatar: avatar || '' });
-  } else if (!user.googleId) {
-    user.googleId = googleId;
-    if (avatar && !user.avatar) user.avatar = avatar;
-    await user.save();
+  } else {
+    if (user.isActive === false) {
+      throw createHttpError(403, 'Account is inactive');
+    }
+    if (!user.googleId) {
+      user.googleId = googleId;
+      if (avatar && !user.avatar) user.avatar = avatar;
+      await user.save();
+    }
   }
 
   return {
@@ -143,8 +152,8 @@ export const refreshUserToken = async (refreshToken) => {
   }
 
   const user = await User.findById(decoded.id);
-  if (!user) {
-    throw createHttpError(401, 'User not found');
+  if (!user || user.isActive === false) {
+    throw createHttpError(401, 'Account unavailable');
   }
 
   return {

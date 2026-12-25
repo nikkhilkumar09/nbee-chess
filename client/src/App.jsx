@@ -11,10 +11,18 @@ import FriendsPage from './pages/FriendsPage';
 import ChatPage from './pages/ChatPage';
 import StatsPage from './pages/StatsPage';
 import SettingsPage from './pages/SettingsPage';
+import DashboardPage from './pages/DashboardPage';
+import UsersPage from './pages/UsersPage';
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore((s) => s.token);
   return token ? children : <Navigate to="/login" replace />;
+}
+
+function AdminRoute({ children }) {
+  const { token, user } = useAuthStore();
+  if (!token) return <Navigate to="/login" replace />;
+  return user?.role === 'admin' ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -35,6 +43,8 @@ export default function App() {
               <Route path="/chat/:friendId" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
               <Route path="/stats" element={<ProtectedRoute><StatsPage /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+              <Route path="/dashboard" element={<AdminRoute><DashboardPage /></AdminRoute>} />
+              <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
               <Route path="/game/:id" element={<ProtectedRoute><GamePage /></ProtectedRoute>} />
             </Routes>
           </main>

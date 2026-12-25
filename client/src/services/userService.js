@@ -14,3 +14,6 @@ export const searchUsers = (q) =>
 
 export const getSuggestedUsers = (page = 1) =>
   api.get('/users/suggestions', { params: { page } }).then((res) => res.data);
+
+export const listUsers = (page = 1, limit = 10) =>
+  api.get('/users', { params: { page, limit } }).then((res) => res.data);
