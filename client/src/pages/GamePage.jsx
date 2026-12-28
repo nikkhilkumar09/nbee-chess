@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Chess } from 'chess.js';
 import { toast } from 'sonner';
 import { socket } from '../services/socket';
 import useAuthStore from '../store/useAuthStore';
@@ -30,7 +31,7 @@ export default function GamePage() {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
 
-  const isAiMode = gameId === 'ai' || state?.mode === 'ai';
+  const isAiMode = gameId === 'computer' || state?.mode === 'computer';
   const difficulty = state?.difficulty || 'easy';
   const timeControl = state?.timeControl || { initialMs: 600000, incrementMs: 0 };
 
@@ -239,6 +240,8 @@ export default function GamePage() {
     socket.emit('accept_rematch', { gameId, timeControl });
   };
 
+  const isInCheck = !gameOver && new Chess(fen).inCheck();
+
   const movePairs = [];
   for (let i = 0; i < moves.length; i += 2) {
     movePairs.push({ num: i / 2 + 1, w: moves[i], b: moves[i + 1] || '' });
@@ -257,12 +260,19 @@ export default function GamePage() {
           <div className="space-y-3 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between border-b border-gray-800 pb-2.5">
               <span className="text-sm font-semibold text-gray-200">
-                {isAiMode ? `vs AI (${difficulty})` : 'Online Match'}
+                {isAiMode ? `vs Computer (${difficulty})` : 'Online Match'}
               </span>
               {!gameOver && game?.status === 'in_progress' && (
-                <span className="text-xs px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">
-                  {turn === 'w' ? 'White to move' : 'Black to move'}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {isInCheck && (
+                    <span className="text-xs px-2 py-0.5 rounded bg-red-600/30 text-red-300 border border-red-500/60 font-bold animate-pulse">
+                      CHECK!
+                    </span>
+                  )}
+                  <span className="text-xs px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">
+                    {turn === 'w' ? 'White to move' : 'Black to move'}
+                  </span>
+                </div>
               )}
             </div>
 

@@ -131,6 +131,9 @@ export const endGame = async (gameId, status, winner) => {
   game.status = status;
   game.winner = winner;
 
+  const isGuest = (id) => !id || String(id).startsWith('guest_');
+  const bothGuests = isGuest(game.whitePlayer?.id) && isGuest(game.blackPlayer?.id);
+
   const saved = await Game.create({
     whitePlayer: game.whitePlayer,
     blackPlayer: game.blackPlayer,
@@ -138,6 +141,7 @@ export const endGame = async (gameId, status, winner) => {
     status: game.status,
     winner: game.winner,
     timeControl: game.timeControl,
+    ...(bothGuests && { expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) }),
   });
 
   activeGames.delete(gameId);

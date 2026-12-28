@@ -10,6 +10,8 @@ export default function Board({ fen, playerColor, lastMove, onMove }) {
 
   const chess = new Chess(fen);
   const board = chess.board();
+  const inCheck = chess.inCheck();
+  const turnColor = chess.turn();
 
   const legalMoves = selected
     ? chess.moves({ square: selected, verbose: true }).map((m) => m.to)
@@ -85,20 +87,23 @@ export default function Board({ fen, playerColor, lastMove, onMove }) {
             const square = `${file}${rank}`;
             const isDark = (rIdx + cIdx) % 2 === 1;
             const isSelected = selected === square;
+            const isCheckedKing = inCheck && cell?.type === 'k' && cell?.color === turnColor;
             const isLastMove = lastMove?.from === square || lastMove?.to === square;
             const isHint = legalMoves.includes(square);
             const canDrag = Boolean(cell && cell.color === playerColor && chess.turn() === playerColor);
             const coordColor = isDark ? 'text-[#eeeed2]/80' : 'text-[#4e8c5d]/90';
 
-            const squareBg = isSelected
-              ? 'bg-amber-300/80'
-              : isLastMove
-                ? isDark
-                  ? 'bg-[#8db351]'
-                  : 'bg-[#f6f669]'
-                : isDark
-                  ? 'bg-[#4e8c5d]'
-                  : 'bg-[#eeeed2]';
+            const squareBg = isCheckedKing
+              ? 'bg-red-600/85 ring-2 ring-inset ring-red-300'
+              : isSelected
+                ? 'bg-amber-300/80'
+                : isLastMove
+                  ? isDark
+                    ? 'bg-[#8db351]'
+                    : 'bg-[#f6f669]'
+                  : isDark
+                    ? 'bg-[#4e8c5d]'
+                    : 'bg-[#eeeed2]';
 
             return (
               <div

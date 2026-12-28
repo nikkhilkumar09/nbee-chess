@@ -57,9 +57,9 @@ export default function HomePage() {
   };
 
   const handlePlayComputer = () => {
-    navigate('/game/ai', {
+    navigate('/game/computer', {
       state: {
-        mode: 'ai',
+        mode: 'computer',
         difficulty,
         timeControl: { initialMs: selectedTc.initialMs, incrementMs: selectedTc.incrementMs },
       },

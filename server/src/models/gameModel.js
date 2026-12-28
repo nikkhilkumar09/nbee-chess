@@ -28,8 +28,14 @@ const gameSchema = new mongoose.Schema(
       initialMs: { type: Number, default: 600000 },
       incrementMs: { type: Number, default: 0 },
     },
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
+
+gameSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.model('Game', gameSchema);
